@@ -1,0 +1,350 @@
+{#
+ # Consulta de chamados LabApoio por e-mail
+#}
+
+{% extends 'layout/page_card_chamados_lc.html.twig' %}
+
+{% block tabs_block %}
+   <button class="tickets-tab tickets-tab--inprogress tickets-tab--active"
+           data-tab="inprogress">
+      {{ __('Em atendimento') }}
+   </button>
+   <button class="tickets-tab tickets-tab--pending"
+           data-tab="pending">
+      {{ __('Pendentes') }}
+   </button>
+   <button class="tickets-tab tickets-tab--closed"
+           data-tab="closed">
+      {{ __('Fechados') }}
+   </button>
+{% endblock %}
+
+{% block content_block %}
+<div>
+   <div class="tickets-header">
+      <h2>{{ __('Consulta de chamados') }}</h2>
+      {% if email %}
+         <p>
+           {% if user_id is not null %}
+               {{ __('Laboratório Conveniado identificado como: ') }} <strong>{{ user_name }}</strong>.
+            {% else %}
+               {{ __('Laboratório Conveniado não identificado.') }}
+            {% endif %}
+         </p>
+      {% else %}
+         <p>{{ __('Laboratório Conveniado não identificado.') }}</p>
+      {% endif %}
+      {% if user_id is not null %}
+         <p style="font-size: 12px; margin-top: 4px;">
+            {{ __('Clique no número do chamado para abrir em uma nova aba e ver detalhes e interagir com o suporte.') }}
+         </p>
+
+         <div class="tickets-search-bar">
+            <div class="tickets-search-input">
+               <input type="text"
+                      id="ticket-search-input"
+                      placeholder="{{ __('Buscar por número do chamado') }}"
+                      style="background-color: #e9ffe785;
+">
+            </div>
+         </div>
+      {% endif %}
+   </div>
+
+   {% if user_id is not null %}
+      {# Em atendimento #}
+      <div class="tickets-panel" id="tab-inprogress"
+           data-tab-key="inprogress">
+         {% if in_progress_tickets is empty %}
+            <div class="tickets-empty">
+               <strong>{{ __('Nenhum chamado em atendimento.') }}</strong><br>
+               {{ __('Assim que um chamado estiver em andamento, ele aparecerá aqui.') }}
+            </div>
+         {% else %}
+            <ul class="tickets-list">
+               {% for t in in_progress_tickets %}
+                  <li class="ticket-card">
+                     <div class="ticket-card-id">
+                        <span class="ticket-card-id-badge">#</span>
+                        <a href="{{ t.url }}" >{{ t.id }}</a>
+                     </div>
+                     <div class="ticket-card-title">
+                        <a href="{{ t.url }}" >
+                           {{ t.name }}
+                        </a>
+                     </div>
+                     <div class="ticket-card-meta">
+                        {{ t.date|date('d/m/Y H:i') }}
+                     </div>
+                  </li>
+               {% endfor %}
+            </ul>
+            <div class="tickets-pagination" data-pagination-for="inprogress">
+               <div class="tickets-pagination-info"></div>
+               <div class="tickets-pagination-buttons">
+                  <button type="button" class="tickets-page-btn prev-btn">
+                     {{ __('Anterior') }}
+                  </button>
+                  <button type="button" class="tickets-page-btn next-btn">
+                     {{ __('Próxima') }}
+                  </button>
+               </div>
+            </div>
+         {% endif %}
+      </div>
+
+      {# Pendentes #}
+      <div class="tickets-panel" id="tab-pending"
+           data-tab-key="pending" style="display:none;">
+         {% if pending_tickets is empty %}
+            <div class="tickets-empty">
+               <strong>{{ __('Nenhum chamado pendente.') }}</strong><br>
+               {{ __('Quando houver chamados aguardando alguma ação, eles aparecerão aqui.') }}
+            </div>
+         {% else %}
+            <ul class="tickets-list">
+               {% for t in pending_tickets %}
+                  <li class="ticket-card">
+                     <div class="ticket-card-id">
+                        <span class="ticket-card-id-badge">#</span>
+                        <a href="{{ t.url }}" >{{ t.id }}</a>
+                     </div>
+                     <div class="ticket-card-title">
+                        <a href="{{ t.url }}" >
+                           {{ t.name }}
+                        </a>
+                     </div>
+                     <div class="ticket-card-meta">
+                        {{ t.date|date('d/m/Y H:i') }}
+                     </div>
+                  </li>
+               {% endfor %}
+            </ul>
+            <div class="tickets-pagination" data-pagination-for="pending">
+               <div class="tickets-pagination-info"></div>
+               <div class="tickets-pagination-buttons">
+                  <button type="button" class="tickets-page-btn prev-btn">
+                     {{ __('Anterior') }}
+                  </button>
+                  <button type="button" class="tickets-page-btn next-btn">
+                     {{ __('Próxima') }}
+                  </button>
+               </div>
+            </div>
+         {% endif %}
+      </div>
+
+      {# Fechados #}
+      <div class="tickets-panel" id="tab-closed"
+           data-tab-key="closed" style="display:none;">
+         {% if closed_tickets is empty %}
+            <div class="tickets-empty">
+               <strong>{{ __('Nenhum chamado fechado.') }}</strong><br>
+               {{ __('Seus chamados encerrados aparecerão aqui para consulta.') }}
+            </div>
+         {% else %}
+            <ul class="tickets-list">
+               {% for t in closed_tickets %}
+                  <li class="ticket-card">
+                     <div class="ticket-card-id">
+                        <span class="ticket-card-id-badge">#</span>
+                        <a href="{{ t.url }}" >{{ t.id }}</a>
+                     </div>
+                     <div class="ticket-card-title">
+                        <a href="{{ t.url }}" >
+                           {{ t.name }}
+                        </a>
+                     </div>
+                     <div class="ticket-card-meta">
+                        {{ t.date|date('d/m/Y H:i') }}
+                     </div>
+                  </li>
+               {% endfor %}
+            </ul>
+            <div class="tickets-pagination" data-pagination-for="closed">
+               <div class="tickets-pagination-info"></div>
+               <div class="tickets-pagination-buttons">
+                  <button type="button" class="tickets-page-btn prev-btn">
+                     {{ __('Anterior') }}
+                  </button>
+                  <button type="button" class="tickets-page-btn next-btn">
+                     {{ __('Próxima') }}
+                  </button>
+               </div>
+            </div>
+         {% endif %}
+      </div>
+   {% endif %}
+</div>
+{% endblock %}
+
+{% block footer_block %}
+   <a href="{{ back_url }}" class="btn btn-outline-secondary btn-open-ticket">
+   <i class="fas fa-comments"></i>
+    <span>{{ __('Abrir novo chamado') }}</span>
+   </a>
+{% endblock %}
+
+{% block javascript_block %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+   const tabs   = document.querySelectorAll('.tickets-tab');
+   const panels = {
+      inprogress: document.getElementById('tab-inprogress'),
+      pending:    document.getElementById('tab-pending'),
+      closed:     document.getElementById('tab-closed')
+   };
+
+   function activate(tabKey) {
+      tabs.forEach(t => {
+         const key = t.getAttribute('data-tab');
+         t.classList.toggle('tickets-tab--active', key === tabKey);
+      });
+      Object.keys(panels).forEach(key => {
+         if (panels[key]) {
+            panels[key].style.display = (key === tabKey) ? 'block' : 'none';
+         }
+      });
+   }
+
+   tabs.forEach(t => {
+      t.addEventListener('click', function () {
+         const key = this.getAttribute('data-tab');
+         activate(key);
+         setupPagination(key);
+      });
+   });
+
+   const pageSize = 12;
+
+   function setupPagination(tabKey) {
+      const panel = panels[tabKey];
+      if (!panel) { return; }
+
+      const list = panel.querySelector('.tickets-list');
+      const pag  = panel.querySelector('.tickets-pagination');
+      if (!list || !pag) { return; }
+
+      const items = Array.from(list.querySelectorAll('.ticket-card'));
+      if (!items.length) {
+         pag.style.display = 'none';
+         return;
+      }
+
+      let currentPage = 1;
+      const totalPages = Math.ceil(items.length / pageSize);
+
+      const infoEl = pag.querySelector('.tickets-pagination-info');
+      const prevBtn = pag.querySelector('.prev-btn');
+      const nextBtn = pag.querySelector('.next-btn');
+
+      function renderPage() {
+         const start = (currentPage - 1) * pageSize;
+         const end   = start + pageSize;
+
+         items.forEach((el, idx) => {
+            el.style.display = (idx >= start && idx < end) ? 'flex' : 'none';
+         });
+
+         if (infoEl) {
+            infoEl.textContent = 'Página ' + currentPage + ' de ' + totalPages;
+         }
+         if (prevBtn) {
+            prevBtn.disabled = (currentPage === 1);
+         }
+         if (nextBtn) {
+            nextBtn.disabled = (currentPage === totalPages);
+         }
+      }
+
+      if (prevBtn) {
+         prevBtn.onclick = function () {
+            if (currentPage > 1) {
+               currentPage--;
+               renderPage();
+            }
+         };
+      }
+      if (nextBtn) {
+         nextBtn.onclick = function () {
+            if (currentPage < totalPages) {
+               currentPage++;
+               renderPage();
+            }
+         };
+      }
+
+      renderPage();
+   }
+
+   // Inicializa aba padrão e paginação de todas
+   activate('inprogress');
+   setupPagination('inprogress');
+   setupPagination('pending');
+   setupPagination('closed');
+
+   // Busca global por número: enter para localizar em qualquer aba
+   const searchInput = document.getElementById('ticket-search-input');
+
+   function searchAndFocusTicket(termRaw) {
+      const term = termRaw.replace('#', '').trim();
+      if (!term) {
+         const activeTab = document.querySelector('.tickets-tab--active');
+         const key = activeTab ? activeTab.getAttribute('data-tab') : 'inprogress';
+         setupPagination(key);
+         return;
+      }
+
+      const normalized = term.toLowerCase();
+      const order = ['inprogress', 'pending', 'closed'];
+
+      for (let i = 0; i < order.length; i++) {
+         const key = order[i];
+         const panel = panels[key];
+         if (!panel) { continue; }
+
+         const list  = panel.querySelector('.tickets-list');
+         if (!list) { continue; }
+
+         const cards = Array.from(list.querySelectorAll('.ticket-card'));
+         for (let card of cards) {
+            const link = card.querySelector('.ticket-card-id a');
+            const idText = link ? link.textContent.trim().toLowerCase() : '';
+            const onlyDigits = idText.replace(/\D/g, '');
+            if (onlyDigits.includes(normalized)) {
+               activate(key);
+
+               cards.forEach(c => {
+                  c.style.display = (c === card) ? 'flex' : 'none';
+               });
+
+               const pag = panel.querySelector('.tickets-pagination');
+               if (pag) {
+                  pag.style.display = 'none';
+               }
+
+               card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+               return;
+            }
+         }
+      }
+   }
+
+   if (searchInput) {
+      searchInput.addEventListener('keyup', function (e) {
+         if (e.key === 'Enter') {
+            searchAndFocusTicket(searchInput.value);
+         }
+      });
+
+      searchInput.addEventListener('blur', function () {
+         if (!searchInput.value.trim()) {
+            const activeTab = document.querySelector('.tickets-tab--active');
+            const key = activeTab ? activeTab.getAttribute('data-tab') : 'inprogress';
+            setupPagination(key);
+         }
+      });
+   }
+});
+</script>
+{% endblock %}

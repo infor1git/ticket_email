@@ -1,0 +1,336 @@
+{#
+ # ---------------------------------------------------------------------
+ #
+ # GLPI - Gestionnaire Libre de Parc Informatique
+ #
+ # http://glpi-project.org
+ #
+ # ---------------------------------------------------------------------
+#}
+
+{% extends 'layout/page_card_chamado_lc.html.twig' %}
+
+{% block stylesheets %}
+   {{ parent() }}
+{% endblock %}
+
+{% block form_block %}
+<form action="{{ path('front/lc_tracking.injector.php') }}" method="post" autocomplete="off" data-submit-once enctype="multipart/form-data">
+   <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}" />
+   <input type="hidden" name="_type" value="Helpdesk" />
+   <input type="hidden" name="_auto_import" value="1" />
+
+   <div class="mb-3" style="display: none;">
+      <label class="form-label">{{ __('Seu E-mail') }}</label>
+      <input type="email"
+            name="requester_email"
+            class="form-control"
+            id="email_solicitante"
+            required
+            pattern="[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$"
+            value="{{ email_from_url|e }}" />
+      <small id="email_feedback" class="text-muted"></small>
+   </div>
+   
+   <input type="hidden" name="requester_id" id="requester_id" />
+
+   <div id="nome_confirmado" class="alert alert-info" style="display: none;">
+      <strong>{{ __('Local selecionado: ') }}</strong><span id="nome_usuario"></span>
+   </div>
+   
+   <div class="mb-3" id="nome_solicitante_container">
+         <label class="form-label">{{ __('Seu Nome') }}</label>
+         <input type="text" name="requester_name" class="form-control" id="nome_solicitante" required />
+      </div>
+
+      <div class="mb-3">
+         <label class="form-label">{{ __('Seu Telefone ') }} <span style="color: #818a97;font-size: 11px;">{{ __('(Entraremos em contato, se necessário)') }}</span></label>
+         <input type="tel"
+               name="requester_phone"
+               class="form-control"
+               id="telefone_solicitante"
+               required
+               pattern="^\(?\d{2}\)?\s?\d{4,5}-?\d{4}$" />
+         <small class="text-muted">
+            {{ __('Informe um telefone com DDD, ex: (71) 99999-9999') }}
+         </small>
+      </div>
+
+   <div class="mb-3">
+      <label class="form-label">{{ __('Seu E-mail') }}</label>
+      <input type="email"
+            name="requester_email_alt"
+            class="form-control"
+            id="email_solicitante_alt"
+            required
+            pattern="[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$" />
+      <small id="email_alt_feedback" class="text-muted"></small>
+   </div>
+   
+   <input type="hidden" name="observer_id" id="observer_id" />
+
+   <div class="labapoio-inline" style="display: none;">
+      <div class="mb-3">
+         <label class="form-label">{{ __('Unidade') }}</label>
+         <select name="location_id" id="location_id" class="form-select" required>
+            <option value="" disabled selected>{{ __('Selecione a Unidade') }}</option>
+            {% for location in locations %}
+               <option value="{{ location.id }}">{{ location.name }}</option>
+            {% endfor %}
+         </select>
+      </div>
+
+      <div class="mb-3">
+         <label class="form-label">{{ __('Setor') }}</label>
+         <select name="group_id" id="group_id" class="form-select" required>
+            <option value="">{{ __('Selecione um Setor') }}</option>
+            {% for group in groups %}
+               <option value="{{ group.id }}">{{ group.name }}</option>
+            {% endfor %}
+         </select>
+      </div>
+   </div>
+
+   <div class="mb-3">
+      <label class="form-label">{{ __('Urgência') }}</label>
+      <select name="urgency" class="form-select">
+         <option value="5">{{ _x('urgency', 'Very high') }}</option>
+         <option value="4">{{ _x('urgency', 'High') }}</option>
+         <option value="3" selected="selected">{{ _x('urgency', 'Medium') }}</option>
+         <option value="2">{{ _x('urgency', 'Low') }}</option>
+         <option value="1">{{ _x('urgency', 'Very low') }}</option>
+      </select>
+   </div>
+
+   <div class="mb-3">
+      <label class="form-label">{{ __('Título') }}</label>
+      <input type="text" name="name" class="form-control" required />
+   </div>
+
+   <div class="mb-3">
+      <label class="form-label">{{ __('Descrição') }}</label>
+      <textarea name="content" class="form-control" rows="4" required></textarea>
+   </div>
+
+   <div class="form-group mb-3">
+      <label for="attachments">{{ __('Anexos') }}</label>
+      <input 
+         type="file" 
+         id="attachments" 
+         name="attachments[]" 
+         class="form-control" 
+         multiple 
+         accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.zip,.mp4,.rar,.txt">
+      <small class="form-text text-muted">{{ __('Você pode anexar vários arquivos.') }}</small>
+   </div>
+
+   <div class="form-footer">
+      <button class="btn btn-icon btn-primary w-100" name="add">
+         <i class="fas fa-paper-plane"></i>
+         <span>{{ __('Registrar Chamado') }}</span>
+      </button>
+   </div>
+</form>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const emailInput       = document.getElementById('email_solicitante');
+    const nomeContainer    = document.getElementById('nome_solicitante_container');
+    const nomeInput        = document.getElementById('nome_solicitante');
+    const nomeConfirmado   = document.getElementById('nome_confirmado');
+    const nomeUsuarioSpan  = document.getElementById('nome_usuario');
+    const emailFeedback    = document.getElementById('email_feedback');
+    const requesterIdInput = document.getElementById('requester_id');
+    const emailRegex       = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const buscamailToken   = '{{ buscamail_token|e('js') }}';
+    const locationSelect   = document.getElementById('location_id');
+    const groupSelect      = document.getElementById('group_id');
+    const emailAltInput    = document.getElementById('email_solicitante_alt');
+    const emailAltFeedback = document.getElementById('email_alt_feedback');
+    const observerIdInput  = document.getElementById('observer_id');
+    const phoneInput = document.getElementById('telefone_solicitante');
+
+    function resetFields() {
+        nomeContainer.style.display = 'block';
+        nomeConfirmado.style.display = 'none';
+        nomeInput.required = true;
+
+        emailFeedback.textContent = '{{ __("Preencha o seu e-mail para abrir a solicitação.") }}';
+        emailFeedback.classList.remove('text-success', 'text-warning', 'text-danger');
+        emailFeedback.classList.add('text-muted');
+
+        requesterIdInput.value = '';
+
+        if (locationSelect) {
+            locationSelect.value = '';
+        }
+        if (groupSelect) {
+            groupSelect.value = '';
+        }
+    }
+
+    function validateEmail(email) {
+        return emailRegex.test(email);
+    }
+
+    function formatPhone(value) {
+        // Remove tudo que não for dígito
+        value = value.replace(/\D/g, '');
+
+        if (value.length > 11) {
+            value = value.substring(0, 11);
+        }
+
+        // (XX) XXXXX-XXXX ou (XX) XXXX-XXXX
+        if (value.length > 6) {
+            // 9 ou 8 dígitos para o número
+            const ddd   = value.substring(0, 2);
+            const parte1 = value.substring(2, value.length - 4);
+            const parte2 = value.substring(value.length - 4);
+            return `(${ddd}) ${parte1}-${parte2}`;
+        } else if (value.length > 2) {
+            const ddd   = value.substring(0, 2);
+            const resto = value.substring(2);
+            return `(${ddd}) ${resto}`;
+        } else if (value.length > 0) {
+            return `(${value}`;
+        }
+
+        return '';
+    }
+
+    if (phoneInput) {
+        phoneInput.addEventListener('input', function () {
+            const cursorPos = phoneInput.selectionStart;
+            const raw       = phoneInput.value;
+            const formatted = formatPhone(raw);
+
+            phoneInput.value = formatted;
+            // Opcional: não tentar manter posição exata, apenas mover para o final
+            phoneInput.setSelectionRange(phoneInput.value.length, phoneInput.value.length);
+        });
+    }
+
+    emailInput.addEventListener('blur', function () {
+        const email = emailInput.value.trim();
+
+        if (!email) {
+            resetFields();
+            return;
+        }
+
+        if (!validateEmail(email)) {
+            emailFeedback.textContent = '{{ __("E-mail inválido. Verifique o formato.") }}';
+            emailFeedback.classList.remove('text-success', 'text-muted', 'text-warning');
+            emailFeedback.classList.add('text-danger');
+            return;
+        }
+
+        fetch(`/front/buscamail.php?email=${encodeURIComponent(email)}&token=${buscamailToken}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    nomeContainer.style.display = 'block';
+                    nomeConfirmado.style.display = 'none';
+                    nomeInput.required = true;
+
+                    emailFeedback.textContent = data.error;
+                    emailFeedback.classList.remove('text-success', 'text-danger', 'text-muted');
+                    emailFeedback.classList.add('text-warning');
+
+                    requesterIdInput.value = '';
+
+                    if (locationSelect) {
+                        locationSelect.value = '';
+                    }
+                    if (groupSelect) {
+                        groupSelect.value = '';
+                    }
+                } else {
+                    nomeContainer.style.display = 'block';
+                    nomeConfirmado.style.display = 'block';
+                    nomeUsuarioSpan.textContent = data.name;
+                    nomeInput.required = true;
+
+                    emailFeedback.textContent = '{{ __("Usuário encontrado!") }}';
+                    emailFeedback.classList.remove('text-muted', 'text-warning', 'text-danger');
+                    emailFeedback.classList.add('text-success');
+
+                    requesterIdInput.value = data.id;
+
+                    if (locationSelect && data.location_id &&
+                        locationSelect.querySelector(`option[value="${data.location_id}"]`)) {
+                        locationSelect.value = data.location_id;
+                    }
+                    if (groupSelect && data.group_id &&
+                        groupSelect.querySelector(`option[value="${data.group_id}"]`)) {
+                        groupSelect.value = data.group_id;
+                    }
+                }
+            })
+            .catch(err => {
+                console.error('Erro ao validar o e-mail:', err);
+                emailFeedback.textContent = '{{ __("Erro na validação do e-mail.") }}';
+                emailFeedback.classList.remove('text-success', 'text-muted', 'text-warning');
+                emailFeedback.classList.add('text-danger');
+
+                requesterIdInput.value = '';
+
+                if (locationSelect) {
+                    locationSelect.value = '';
+                }
+                if (groupSelect) {
+                    groupSelect.value = '';
+                }
+            });
+    });
+
+    emailAltInput.addEventListener('blur', function () {
+        const emailAlt = emailAltInput.value.trim();
+
+        if (!emailAlt) {
+            emailAltFeedback.textContent = '';
+            observerIdInput.value = '';
+            return;
+        }
+
+        if (!validateEmail(emailAlt)) {
+            emailAltFeedback.textContent = '{{ __("E-mail inválido. Verifique o formato.") }}';
+            emailAltFeedback.classList.remove('text-success', 'text-muted', 'text-warning');
+            emailAltFeedback.classList.add('text-danger');
+            observerIdInput.value = '';
+            return;
+        }
+
+        fetch(`/front/buscamail.php?email=${encodeURIComponent(emailAlt)}&token=${buscamailToken}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    observerIdInput.value = '';
+                } else {
+                    observerIdInput.value = data.id;
+                }
+            })
+            .catch(err => {
+                console.error('Erro ao validar o e-mail:', err);
+                emailAltFeedback.textContent = '{{ __("Erro na validação do e-mail.") }}';
+                emailAltFeedback.classList.remove('text-success', 'text-muted', 'text-warning');
+                emailAltFeedback.classList.add('text-danger');
+
+                observerIdInput.value = '';
+            });
+    });
+
+    emailInput.addEventListener('input', function () {
+        const email = emailInput.value.trim();
+        if (!email) {
+            resetFields();
+        }
+    });
+
+    if (emailInput.value.trim()) {
+        emailInput.dispatchEvent(new Event('blur'));
+    }
+});
+</script>
+{% endblock %}

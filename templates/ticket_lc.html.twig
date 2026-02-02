@@ -1,0 +1,392 @@
+{#
+ # Visualização detalhada de ticket LabApoio
+#}
+
+{% extends 'layout/page_card_ticket_lc.html.twig' %}
+
+{% block content_block %}
+<div class="ticket-layout">
+   <aside class="ticket-sidebar">
+      <div class="ticket-sidebar-header">
+         <div class="ticket-number">
+            #{{ ticket.id }}
+         </div>
+         <div class="ticket-title">
+            {{ ticket.name }}
+         </div>
+      </div>
+
+      <div class="ticket-sidebar-section">
+         <div class="ticket-sidebar-label">{{ __('Abertura') }}</div>
+         <div class="ticket-sidebar-value">
+            {{ ticket.date|date('d/m/Y H:i') ?: '-' }}
+         </div>
+      </div>
+
+      <div class="ticket-sidebar-section">
+         <div class="ticket-sidebar-label">{{ __('Solução') }}</div>
+         <div class="ticket-sidebar-value">
+            {{ ticket.solvedate ? ticket.solvedate|date('d/m/Y H:i') : '-' }}
+         </div>
+      </div>
+
+      <div class="ticket-sidebar-section">
+         <div class="ticket-sidebar-label">{{ __('Fechamento') }}</div>
+         <div class="ticket-sidebar-value">
+            {{ ticket.closedate ? ticket.closedate|date('d/m/Y H:i') : '-' }}
+         </div>
+      </div>
+
+      <div class="ticket-sidebar-section">
+         <div class="ticket-sidebar-label">{{ __('Analista Responsável') }}</div>
+         <div class="ticket-sidebar-value">
+            {% if ticket.assigned_names is defined and ticket.assigned_names|length > 0 %}
+               {{ ticket.assigned_names|join(', ') }}
+            {% else %}
+               {{ ticket.assigned_name ?: __('Ainda não atribuído') }}
+            {% endif %}
+         </div>
+      </div>
+
+      <div class="ticket-sidebar-section">
+         <div class="ticket-sidebar-label">{{ __('Status') }}</div>
+         <div class="ticket-sidebar-value">
+            {{ ticket.status_name }}
+         </div>
+      </div>
+
+      {% if ticket.pendencia_motivo is not null %}
+      <div class="ticket-sidebar-section">
+         <div class="ticket-sidebar-label">{{ __('Motivo da Pendência') }}</div>
+         <div class="ticket-sidebar-value">
+            {{ ticket.pendencia_motivo }}
+         </div>
+      </div>
+      {% endif %}
+
+      {% if documents is not empty %}
+         <div class="ticket-sidebar-section">
+            <div class="ticket-sidebar-label">{{ __('Anexos') }}</div>
+            <ul class="ticket-docs-list">
+               {% for d in documents %}
+                  <li>
+                     <a href="{{ d.url }}" target="_blank">
+                        {{ d.name ?: d.filename }}
+                     </a>
+                  </li>
+               {% endfor %}
+            </ul>
+         </div>
+      {% endif %}
+   </aside>
+
+   <main class="ticket-timeline">
+      {% for item in timeline %}
+         {% set side_class = 'msg-row--' ~ item.side %}
+         {% set bubble_side_class = 'msg-bubble--' ~ item.side %}
+         {% set bubble_type_class = 'msg-bubble--' ~ item.type %}
+         {% set type_class = 'msg-type--' ~ item.type %}
+
+         <div class="msg-row {{ side_class }}">
+            <div class="msg-bubble {{ bubble_side_class }} {{ bubble_type_class }}">
+               <div class="msg-meta">
+                  <span class="msg-type {{ type_class }}">
+                     {% if item.type == 'opening' %}
+                        {{ __('Abertura') }}
+                     {% elseif item.type == 'followup' %}
+                        {{ __('Acompanhamento') }}
+                     {% elseif item.type == 'task' %}
+                        {{ __('Tarefa') }}
+                     {% elseif item.type == 'solution' %}
+                        {{ __('Solução') }}
+                     {% elseif item.type == 'document' %}
+                        {{ __('Anexo') }}
+                     {% else %}
+                        {{ __('Registro') }}
+                     {% endif %}
+                  </span>
+                  <span class="msg-author">{{ item.author }}</span>
+                  <span class="msg-date">
+                     {% if item.datetime %}
+                        {{ item.datetime|date('d/m/Y H:i') }}
+                     {% endif %}
+                     {% if item.type == 'task' and item.plannedate %}
+                        &nbsp;•&nbsp;{{ __('Planejado para') }} {{ item.plannedate|date('d/m/Y H:i') }}
+                     {% endif %}
+                  </span>
+               </div>
+
+               {% if item.type == 'document' and item.document is defined %}
+                  <div class="msg-content">
+                     <a href="{{ item.document.url }}" target="_blank">
+                        {{ item.document.name ?: item.document.filename }}
+                     </a>
+                  </div>
+               {% else %}
+                  <div class="msg-content">
+                     {{ item.content|raw }}
+                  </div>
+               {% endif %}
+            </div>
+         </div>
+      {% else %}
+         <p>{{ __('Nenhum registro encontrado para este ticket.') }}</p>
+      {% endfor %}
+   </main>
+</div>
+{% endblock %}
+
+{% block footer_block %}
+   <div style="width: 100%;">
+
+      {# Exibe erros de validação (se houver) #}
+      {% if followup_error is defined and followup_error %}
+         <div style="color:#b91c1c;font-size:11px;margin-bottom:4px;">
+            {{ followup_error }}
+         </div>
+      {% endif %}
+
+      {# LÓGICA PRINCIPAL: Se status != 6 (Fechado), mostra botões. Se não, mostra aviso #}
+      {% if ticket.status != 6 %}
+      
+         {# --- ÁREA DE BOTÕES E FORMULÁRIOS (APENAS SE ABERTO) --- #}
+
+         <div style="display:flex;justify-content:flex-end;gap:8px;align-items:center;">
+            <button type="button"
+                  id="btn-toggle-attach"
+                  class="btn btn-outline-secondary"
+                  style="font-size:14px;padding:4px 10px;">
+               <i class="fas fa-paperclip"></i>
+               <span>{{ __('Anexar arquivo') }}</span>
+            </button>
+
+            <button type="button"
+                  id="btn-toggle-followup"
+                  class="btn btn-primary"
+                  style="font-size:15px;padding:4px 10px;">
+               <i class="fas fa-square-plus"></i>
+               <span>{{ __('Adicionar comentário') }}</span>
+            </button>
+         </div>
+
+         {# Toggle de anexos apenas #}
+         <div id="attach-form-container"
+              style="margin-top:8px; padding:8px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.7); background:#f9fafb; display:none;">
+            <form method="post"
+                  action="{{ request_url }}"
+                  id="attach-form"
+                  enctype="multipart/form-data">
+               <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}" />
+               <input type="hidden" name="attach_only_submit" value="1">
+
+               <div class="form-group mb-3" style="margin-bottom:6px;">
+                  <label for="attachments_only" style="display:block;font-size:11px;color:#374151;margin-bottom:2px;">
+                     {{ __('Anexos') }}
+                  </label>
+                  <input
+                     type="file"
+                     id="attachments_only"
+                     name="attachments[]"
+                     class="form-control"
+                     multiple
+                     accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.zip,.mp4,.rar,.txt"
+                     style="font-size:12px;padding:4px 6px;border:1px solid #cbd5f5;border-radius:4px;background-color:#fff;">
+                  <small class="form-text text-muted" style="font-size:10px;color:#6b7280;">
+                     {{ __('Você pode anexar vários arquivos.') }}
+                  </small>
+               </div>
+
+               <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">
+                  <button type="button"
+                          id="btn-cancel-attach"
+                          class="btn btn-outline-secondary"
+                          style="font-size:14px;padding:4px 10px;">
+                     <i class="fas fa-trash-can"></i>
+                     <span>{{ __('Cancelar anexo') }}</span>
+                  </button>
+
+                  <button type="submit"
+                          id="btn-submit-attach"
+                          class="btn btn-primary"
+                          style="font-size:14px;padding:4px 10px;"
+                          disabled>
+                     <i class="fas fa-file-import"></i>
+                     <span>{{ __('Enviar anexo') }}</span>
+                  </button>
+               </div>
+            </form>
+         </div>
+
+         {# Toggle de comentário + anexos #}
+         <div id="followup-form-container"
+              style="margin-top:8px; padding:8px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.7); background:#f9fafb; display:none;">
+            <form method="post" action="{{ request_url }}" id="followup-form" enctype="multipart/form-data">
+               <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}" />
+               <input type="hidden" name="_from_ticket_lc" value="1">
+               <input type="hidden" name="ticket_status" value="{{ ticket.status }}">
+               <input type="hidden" name="ticket_pendencia_motivo" value="{{ ticket.pendencia_motivo is not null ? ticket.pendencia_motivo : '' }}">
+
+               <div class="form-group mb-3" style="margin-bottom:6px;">
+                  <label for="attachments_followup" style="display:block;font-size:11px;color:#374151;margin-bottom:2px;">
+                     {{ __('Anexos (opcional)') }}
+                  </label>
+                  <input
+                     type="file"
+                     id="attachments_followup"
+                     name="attachments[]"
+                     class="form-control"
+                     multiple
+                     accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.zip,.mp4,.rar,.txt"
+                     style="font-size:12px;padding:4px 6px;border:1px solid #cbd5f5;border-radius:4px;background-color:#fff;">
+                  <small class="form-text text-muted" style="font-size:10px;color:#6b7280;">
+                     {{ __('Você pode anexar arquivos junto com o comentário.') }}
+                  </small>
+               </div>
+
+               <div style="margin-bottom: 6px;">
+                  <label for="followup_nome"
+                        style="display:block;font-size:11px;color:#374151;margin-bottom:2px;">
+                     {{ __('Seu nome') }}
+                  </label>
+                  <input type="text" name="followup_nome" id="followup_nome"
+                        style="width:100%;font-size:12px;padding:4px 6px;border:1px solid #cbd5f5;border-radius:4px;">
+               </div>
+
+               <div style="margin-bottom: 6px;">
+                  <label for="followup_comentario"
+                        style="display:block;font-size:11px;color:#374151;margin-bottom:2px;">
+                     {{ __('Comentário') }}
+                  </label>
+                  <textarea name="followup_comentario" id="followup_comentario" rows="3"
+                           style="width:100%;font-size:12px;padding:4px 6px;border:1px solid #cbd5f5;border-radius:4px;resize:vertical;"></textarea>
+               </div>
+
+               <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">
+                  <button type="button"
+                          id="btn-cancel-followup"
+                          class="btn btn-outline-secondary"
+                          style="font-size:15px;padding:4px 10px;">
+                     <i class="fas fa-trash-can"></i>
+                     <span>{{ __('Cancelar comentário') }}</span>
+                  </button>
+
+                  <button type="submit"
+                          name="followup_submit"
+                          id="btn-submit-followup"
+                          class="btn btn-primary"
+                          style="font-size:15px;padding:4px 10px;">
+                     <i class="fas fa-paper-plane"></i>
+                     <span>{{ __('Enviar comentário') }}</span>
+                  </button>
+               </div>
+            </form>
+         </div>
+
+         <script>
+            (function() {
+               const toggleAttachBtn   = document.getElementById('btn-toggle-attach');
+               const toggleFollowBtn   = document.getElementById('btn-toggle-followup');
+
+               const attachContainer   = document.getElementById('attach-form-container');
+               const attachInput       = document.getElementById('attachments_only');
+               const attachSubmitBtn   = document.getElementById('btn-submit-attach');
+               const attachCancelBtn   = document.getElementById('btn-cancel-attach');
+
+               const followContainer   = document.getElementById('followup-form-container');
+               const followForm        = document.getElementById('followup-form');
+               const nomeInput         = document.getElementById('followup_nome');
+               const txtArea           = document.getElementById('followup_comentario');
+
+               if (!toggleAttachBtn || !toggleFollowBtn || !attachContainer || !followContainer ||
+                   !attachInput || !attachSubmitBtn || !attachCancelBtn || !followForm || !nomeInput || !txtArea) {
+                  return;
+               }
+
+               function clearAttach() {
+                  attachInput.value = '';
+                  attachSubmitBtn.disabled = true;
+               }
+
+               function clearFollowup() {
+                  nomeInput.value = '';
+                  txtArea.value   = '';
+                  const attachFollow = document.getElementById('attachments_followup');
+                  if (attachFollow) {
+                     attachFollow.value = '';
+                  }
+               }
+
+               function setAttachCollapsed(collapsed) {
+                  if (collapsed) {
+                     attachContainer.style.display = 'none';
+                     clearAttach();
+                  } else {
+                     attachContainer.style.display = 'block';
+                     setFollowupCollapsed(true);
+                  }
+               }
+
+               function setFollowupCollapsed(collapsed) {
+                  if (collapsed) {
+                     followContainer.style.display = 'none';
+                     clearFollowup();
+                  } else {
+                     followContainer.style.display = 'block';
+                     setAttachCollapsed(true);
+                  }
+               }
+
+               toggleAttachBtn.addEventListener('click', function() {
+                  const isHidden = (attachContainer.style.display === 'none' || attachContainer.style.display === '');
+                  setAttachCollapsed(!isHidden);
+               });
+
+               toggleFollowBtn.addEventListener('click', function() {
+                  const isHidden = (followContainer.style.display === 'none' || followContainer.style.display === '');
+                  setFollowupCollapsed(!isHidden);
+               });
+
+               attachCancelBtn.addEventListener('click', function() {
+                  setAttachCollapsed(true);
+               });
+
+               const cancelFollowBtn = document.getElementById('btn-cancel-followup');
+               if (cancelFollowBtn) {
+                  cancelFollowBtn.addEventListener('click', function() {
+                     setFollowupCollapsed(true);
+                  });
+               }
+
+               followForm.addEventListener('submit', function(e) {
+                  const nome = nomeInput.value.trim();
+                  const txt  = txtArea.value.trim();
+
+                  if (nome === '' || txt === '') {
+                     e.preventDefault();
+                     alert('{{ __('Preencha Nome e Comentário antes de enviar.') }}');
+                  }
+               });
+
+               attachInput.addEventListener('change', function() {
+                  const files = attachInput.files;
+                  if (files && files.length > 0) {
+                     attachSubmitBtn.disabled = false;
+                  } else {
+                     attachSubmitBtn.disabled = true;
+                  }
+               });
+            })();
+         </script>
+
+      {% else %}
+
+         {# --- ÁREA DE AVISO (SE FECHADO) --- #}
+         <div class="alert alert-warning" role="alert" style="text-align: center; margin-top: 10px; font-weight: bold; background-color: #fff3cd; color: #856404; border: 1px solid #ffeeba; border-radius: 6px; padding: 15px;">
+            <i class="fas fa-lock" style="margin-right: 8px;"></i>
+            {{ __('Ticket Fechado. Caso necessário abra um novo chamado.') }}
+         </div>
+
+      {% endif %}
+
+   </div>
+{% endblock %}

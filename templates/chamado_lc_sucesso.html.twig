@@ -1,0 +1,55 @@
+{#
+ # Tela de sucesso para chamado LabApoio
+#}
+
+{% extends 'layout/page_card_chamado_lc.html.twig' %}
+
+{% block stylesheets %}
+   {{ parent() }}
+{% endblock %}
+{% block header_block %}{% endblock %}
+{% block info_block %}{% endblock %}
+
+{% block sucesso_block %}
+</br></br></br>
+<div class="text-center">
+   <h2 style="font-size: 25px; margin-bottom: 12px; color:#2e6b94;">
+      {{ __('Seu ticket foi aberto com sucesso!') }}
+   </h2>
+
+   <p style="font-size: 14px; margin-bottom: 8px;">
+      {{ __('Seu ticket foi aberto e o número dele é') }}
+      <strong>#{{ ticket_id }}</strong>.
+   </p>
+
+   <p style="font-size: 13px; margin-bottom: 10px;">
+      {{ __('Você pode acompanhá-lo pelo link abaixo:') }}
+   </p>
+
+   <p style="margin-bottom: 22px;">
+      <a href="{{ ticket_link }}" target="_blank" class="btn btn-outline-secondary" style="border-radius: 20px;background-color: #206a95;color: #edf7fb;">
+         {{ __('Visualizar Chamado 🚀') }}
+      </a>
+   </p>
+
+   <p style="font-size: 13px; margin-bottom: 22px;">
+      {{ __('Fique atento ao seu e-mail e telefone. Você receberá por lá a evolução do seu ticket.') }}<br>
+      {{ __('Obrigado por utilizar o Suporte LabApoio.') }}
+   </p>
+
+   <span>
+   <a href="{{ consultar_link }}" class="btn btn-outline-secondary btn-open-ticket" style="background-color: #4d8978;color: #f1f9f5;">
+   <i class="fas fa-list-check"></i>
+   <span>{{ __('Consultar Chamados') }}</span>
+   </a>
+   </span>
+
+   <span>
+   <a href="{{ back_link }}" class="btn btn-outline-secondary btn-open-ticket">
+   <i class="fas fa-comments"></i>
+   <span>{{ __('Abrir novo chamado') }}</span>
+   </a>
+   </span>
+
+</div>
+{% endblock %}
